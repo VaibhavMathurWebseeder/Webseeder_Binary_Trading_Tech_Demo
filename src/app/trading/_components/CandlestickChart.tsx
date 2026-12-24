@@ -1,17 +1,30 @@
 "use client";
 import { generateNextTick, generateCandles } from "@/services/mockMarketData";
 import { useEffect, useRef } from "react";
-
+import {
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
+  type SeriesMarker,
+  type Time,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import type { Trade } from "@/types/trading";
 import { createChart, CandlestickSeries, ColorType } from "lightweight-charts";
 
 interface ChartProps {
-    timeframe: number;
-  }
+  timeframe: number;
+  onPriceUpdate: (price: number) => void;
+  trades: Trade[];
+}
   
   export default function CandlestickChart({
     timeframe,
+    onPriceUpdate,
+    trades,
   }: ChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const markersRef =
+  useRef<ISeriesMarkersPluginApi<Time> | null>(null);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -62,24 +75,81 @@ interface ChartProps {
       );
 
     candleSeries.setData(candles);
+    markersRef.current = createSeriesMarkers(
+      candleSeries,
+      []
+    );
 
     chart.timeScale().fitContent();
     let currentCandle = candles[candles.length - 1];
+    onPriceUpdate(currentCandle.close);
 
     const timer = setInterval(() => {
         currentCandle = generateNextTick(
-            currentCandle,
-            timeframe
-          );
+          currentCandle,
+          timeframe
+        );
+      
+        candleSeries.update(currentCandle);
+      
+        onPriceUpdate(currentCandle.close);
+      }, 1000);
+      return () => {
+        clearInterval(timer);
+      
+        markersRef.current?.detach();
+        markersRef.current = null;
+      
+        chart.remove();
+      };
+  }, [timeframe,onPriceUpdate]);
 
-      candleSeries.update(currentCandle);
-    }, 1000);
+useEffect(() => {
+  if (!markersRef.current) return;
 
-    return () => {
-      clearInterval(timer);
-      chart.remove();
-    };
-  }, [timeframe]);
+  const markers: SeriesMarker<Time>[] = trades.map(
+    (trade:any) => {
+      const entrySeconds = Math.floor(
+        trade.entryTime / 1000
+      );
+
+      const candleTime = (
+        Math.floor(entrySeconds / timeframe) *
+        timeframe
+      ) as UTCTimestamp;
+
+      const isBuy = trade.direction === "BUY";
+
+      return {
+        time: candleTime,
+
+        position: isBuy
+          ? "belowBar"
+          : "aboveBar",
+
+        color: isBuy
+          ? "#22c55e"
+          : "#ef4444",
+
+        shape: isBuy
+          ? "arrowUp"
+          : "arrowDown",
+
+        text: `${trade.direction} ₹${trade.amount}`,
+
+        id: trade.id,
+      };
+    }
+  );
+
+  markers.sort(
+    (a, b) => Number(a.time) - Number(b.time)
+  );
+
+  markersRef.current.setMarkers(markers);
+
+}, [trades, timeframe, onPriceUpdate]);
+
 
   return <div ref={containerRef} className="h-full w-full" />;
 }
