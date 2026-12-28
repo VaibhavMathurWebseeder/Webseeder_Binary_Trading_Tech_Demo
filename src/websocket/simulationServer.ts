@@ -3,10 +3,31 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import WebSocket, { WebSocketServer } from "ws";
 import { SimulationEngine } from "../app/engine/simulationEngine/engine";
 
-const PORT = 8091;
-const HOST = "127.0.0.1";
-const allowedOrigins = new Set(["http://localhost:3000", "http://127.0.0.1:3000"]);
-const key = randomBytes(24).toString("hex");
+const publicHost = process.env.RENDER_EXTERNAL_HOSTNAME;
+const isCloud = Boolean(publicHost);
+
+const PORT = Number(process.env.PORT ?? 8091);
+const HOST = isCloud ? "0.0.0.0" : "127.0.0.1";
+
+const allowedOrigins = new Set(
+  (process.env.ALLOWED_ORIGINS ??
+    (isCloud ? "" : "http://localhost:3000,http://127.0.0.1:3000"))
+    .split(",")
+    .map(origin => origin.trim())
+    .filter(Boolean)
+);
+
+if (isCloud && allowedOrigins.size === 0) {
+  throw new Error("ALLOWED_ORIGINS is required");
+}
+
+const configuredKey = process.env.SIMULATION_ADMIN_KEY;
+
+if (isCloud && (!configuredKey || configuredKey.length < 32)) {
+  throw new Error("A strong SIMULATION_ADMIN_KEY is required");
+}
+
+const key = configuredKey ?? randomBytes(24).toString("hex");
 const engine = new SimulationEngine();
 
 function json(res: ServerResponse, code: number, data: unknown) {
@@ -29,7 +50,16 @@ async function readBody(req: IncomingMessage) {
   return data as Record<string, unknown>;
 }
 function validHost(req: IncomingMessage) {
-  return req.headers.host === HOST + ":" + PORT || req.headers.host === "localhost:" + PORT;
+  const host = req.headers.host;
+
+  if (isCloud) {
+    return host === publicHost;
+  }
+
+  return (
+    host === `127.0.0.1:${PORT}` ||
+    host === `localhost:${PORT}`
+  );
 }
 const server = createServer(async (req, res) => {
   const origin = req.headers.origin;
@@ -90,5 +120,7 @@ server.on("error", e => { clearInterval(timer); console.error(e); process.exitCo
 server.listen(PORT, HOST, () => {
   console.log("VIRTUAL SIMULATION ONLY. No genuine market or settlement connection.");
   console.log("WebSocket: ws://127.0.0.1:8091/simulation");
-  console.log("Admin key: " + key);
+  if (!isCloud) {
+    console.log("Admin key: " + key);
+  }
 });
