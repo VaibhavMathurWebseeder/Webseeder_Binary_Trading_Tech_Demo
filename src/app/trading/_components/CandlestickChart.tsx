@@ -1,5 +1,5 @@
 "use client";
-import { generateNextTick, generateCandles } from "@/services/mockMarketData";
+import { generateNextTick, generateCandles } from "../../../services/mockMarketData"
 import { useEffect, useRef } from "react";
 import {
   createSeriesMarkers,
