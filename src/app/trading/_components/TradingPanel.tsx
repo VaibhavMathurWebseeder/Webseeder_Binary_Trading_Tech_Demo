@@ -40,9 +40,9 @@ export default function TradingPanel({
     : 0;
 
   const formatCurrency = (value: number) =>
-    value.toLocaleString("en-IN", {
+    value.toLocaleString("en-US", {
       style: "currency",
-      currency: "INR",
+      currency: "USD",
     });
 
   const handleTrade = (direction: TradeDirection) => {
@@ -92,7 +92,7 @@ export default function TradingPanel({
           htmlFor="investment"
           className="mb-2 block text-sm text-slate-400"
         >
-          Investment Amount (₹)
+          Investment Amount ($)
         </label>
 
         <div className="flex items-center gap-2">
@@ -133,7 +133,7 @@ export default function TradingPanel({
 
         {!isValidAmount && (
           <p className="mt-2 text-xs text-red-400">
-            Enter a whole amount between ₹100 and
+            Enter a whole amount between $100 and
             your available balance.
           </p>
         )}

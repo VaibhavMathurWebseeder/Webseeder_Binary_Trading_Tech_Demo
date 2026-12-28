@@ -24,7 +24,7 @@ export function useSimulation() {
         try {
           const message = JSON.parse(event.data);
           if (message.type !== "SIMULATION_UPDATE" || message.data?.source !== "SIMULATION" ||
-              message.data?.asset !== "DEMO-INR" || !Number.isFinite(message.data.price) ||
+              message.data?.asset !== "DEMO-XAU-USD" || !Number.isFinite(message.data.price) ||
               !Array.isArray(message.data.candles)) return;
           setSnapshot(message.data);
           setOnline(true);

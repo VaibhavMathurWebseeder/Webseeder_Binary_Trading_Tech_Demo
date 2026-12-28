@@ -88,7 +88,7 @@ export default function OpenTrades({
               </span>
 
               <span className="font-semibold">
-                ₹{trade.amount.toLocaleString("en-IN")}
+                ${trade.amount.toLocaleString("en-US")}
               </span>
             </div>
 
@@ -106,7 +106,7 @@ export default function OpenTrades({
               <span>Potential Payout</span>
 
               <span className="text-green-400">
-                ₹
+                $
                 {(
                   trade.amount *
                   (1 + trade.payoutRate)

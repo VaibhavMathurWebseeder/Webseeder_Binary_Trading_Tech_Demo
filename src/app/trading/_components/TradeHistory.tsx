@@ -79,7 +79,7 @@ export default function TradeHistory({
                     </td>
 
                     <td className="p-2">
-                      ₹{trade.amount}
+                      ${trade.amount}
                     </td>
 
                     <td className="p-2">
@@ -116,13 +116,13 @@ export default function TradeHistory({
                         : profitLoss < 0
                           ? "-"
                           : ""}
-                      ₹{Math.abs(profitLoss).toFixed(2)}
+                      ${Math.abs(profitLoss).toFixed(2)}
                     </td>
 
                     <td className="p-2 text-slate-400">
                       {new Date(
                         trade.expiryTime
-                      ).toLocaleTimeString("en-IN")}
+                      ).toLocaleTimeString("en-US")}
                     </td>
                   </tr>
                 );
