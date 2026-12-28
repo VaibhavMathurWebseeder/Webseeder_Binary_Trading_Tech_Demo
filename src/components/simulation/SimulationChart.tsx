@@ -37,7 +37,7 @@ export default function SimulationChart({
     null
   );
 
-  const fit = useRef<(() => void) | null>(null);
+  const fit = useRef<((count: number) => void) | null>(null);
   const previousTimeframe = useRef<number | null>(null);
 
   useEffect(() => {
@@ -76,7 +76,12 @@ export default function SimulationChart({
 
     markers.current = createSeriesMarkers(series.current, []);
 
-    fit.current = () => chart.timeScale().fitContent();
+    fit.current = (count: number) => {
+      chart.timeScale().setVisibleLogicalRange({
+        from: Math.max(0, count - 36),
+        to: count + 1,
+      });
+    };
     previousTimeframe.current = null;
 
     return () => {
@@ -163,7 +168,7 @@ export default function SimulationChart({
       candles.length > 0 &&
       previousTimeframe.current !== timeframe
     ) {
-      fit.current?.();
+      fit.current?.(candles.length);
       previousTimeframe.current = timeframe;
     }
   }, [snapshot, timeframe, trades]);
