@@ -33,8 +33,10 @@ export class SimulationEngine {
 
   // Autonomous synthetic price movement
   private idleAnchor = this.initial;
-  private idleStart = 0;
   private paused = false;
+
+  // Temporary price restoration
+  private pendingRestore: number | null = null;
 
   constructor(now = Date.now()) {
     this.reset(now, false);
@@ -45,7 +47,12 @@ export class SimulationEngine {
     detail: string,
     time: number
   ) {
-    this.audit.unshift({ time, action, detail });
+    this.audit.unshift({
+      time,
+      action,
+      detail,
+    });
+
     this.audit = this.audit.slice(0, 40);
   }
 
@@ -79,29 +86,62 @@ export class SimulationEngine {
     }
   }
 
-  // Deterministic synthetic fluctuations around an anchor price
+  // Autonomous synthetic price fluctuations
   private generateIdlePrice(now: number) {
     const elapsed = Math.max(
       0,
-      (now - this.idleStart) / 1000
+      Math.min(2, (now - this.lastTime) / 1000)
     );
 
+    if (elapsed === 0) {
+      return this.price;
+    }
+
+    const volatility = this.idleAnchor * 0.00018;
+
     const movement =
-      Math.sin(elapsed * 0.7) * 0.001 +
-      Math.sin(elapsed * 2.1) * 0.0004;
+      (Math.random() - 0.5) *
+      2 *
+      volatility *
+      Math.sqrt(elapsed / 0.5);
+
+    const meanReversion =
+      (this.idleAnchor - this.price) *
+      0.06 *
+      elapsed;
+
+    const nextPrice =
+      this.price + movement + meanReversion;
 
     return Math.max(
       0.01,
-      Math.min(
-        1000000,
-        this.idleAnchor * (1 + movement)
-      )
+      Math.min(1000000, nextPrice)
     );
   }
 
   advance(now = Date.now()) {
     now = Math.max(this.lastTime, now);
 
+    // Restore the original price after a gradual transition
+    if (this.pendingRestore !== null) {
+      const originalPrice = this.pendingRestore;
+
+      this.pendingRestore = null;
+      this.idleAnchor = originalPrice;
+
+      this.tick(originalPrice, now);
+
+      this.record(
+        "Restored",
+        "Original synthetic price restored to " +
+          originalPrice.toFixed(2),
+        now
+      );
+
+      return;
+    }
+
+    // Process an active admin-controlled transition
     if (this.transition) {
       const t = this.transition;
 
@@ -113,20 +153,22 @@ export class SimulationEngine {
         )
       );
 
-      this.tick(
-        t.from + (t.to - t.from) * progress,
-        now
-      );
+      const nextPrice =
+        t.from + (t.to - t.from) * progress;
 
+      this.tick(nextPrice, now);
+
+      // Transition completed
       if (progress === 1) {
         this.transition = null;
 
-        this.idleAnchor = t.to;
-        this.idleStart = now;
+        // Restore the original price on the next tick
+        this.pendingRestore = t.from;
 
         this.record(
           "Completed",
-          "Target reached: " + t.to.toFixed(2),
+          "Temporary target reached: " +
+            t.to.toFixed(2),
           now
         );
       }
@@ -134,13 +176,13 @@ export class SimulationEngine {
       return;
     }
 
+    // Hold the current price if simulation is paused
     if (this.paused) {
       this.tick(this.price, now);
       return;
     }
 
-    // Continue generating synthetic price movements
-    // even when the administrator is inactive.
+    // Generate autonomous price movements
     const nextPrice = this.generateIdlePrice(now);
 
     this.tick(nextPrice, now);
@@ -152,6 +194,7 @@ export class SimulationEngine {
     duration: unknown,
     now = Date.now()
   ) {
+    // Validate target price
     if (
       typeof target !== "number" ||
       !Number.isFinite(target) ||
@@ -163,10 +206,12 @@ export class SimulationEngine {
       );
     }
 
+    // Validate transition mode
     if (mode !== "instant" && mode !== "gradual") {
       throw new Error("Invalid transition mode.");
     }
 
+    // Validate gradual transition duration
     if (
       mode === "gradual" &&
       (
@@ -184,6 +229,9 @@ export class SimulationEngine {
     now = Math.max(this.lastTime, now);
 
     this.advance(now);
+
+    // Clear any restoration superseded by the new command
+    this.pendingRestore = null;
 
     const to = round(target);
 
@@ -209,27 +257,33 @@ export class SimulationEngine {
       now
     );
 
+    // Instant price changes establish a new persistent anchor
     if (mode === "instant" || this.price === to) {
       this.tick(to, now);
-
       this.idleAnchor = to;
-      this.idleStart = now;
-    } else {
-      this.transition = {
-        from: this.price,
-        to,
-        start: now,
-        end: now + (duration as number) * 1000,
-      };
+
+      return;
     }
+
+    // Gradual price changes are temporary
+    this.transition = {
+      from: this.price,
+      to,
+      start: now,
+      end: now + (duration as number) * 1000,
+    };
   }
 
   cancel(now = Date.now()) {
     now = Math.max(this.lastTime, now);
 
+    // Do not restore an already completed temporary movement
+    this.pendingRestore = null;
+
     this.advance(now);
 
     this.transition = null;
+    this.pendingRestore = null;
     this.paused = true;
 
     this.record(
@@ -243,10 +297,10 @@ export class SimulationEngine {
     now = Math.max(this.lastTime, now);
 
     this.transition = null;
+    this.pendingRestore = null;
 
     this.price = this.initial;
     this.idleAnchor = this.initial;
-    this.idleStart = now;
     this.paused = false;
 
     this.candles = [];
@@ -256,7 +310,7 @@ export class SimulationEngine {
 
     let prior = 4935;
 
-    // Synthetic warm-up history
+    // Generate synthetic warm-up candles
     for (let i = 24; i >= 1; i--) {
       const close =
         i === 1
@@ -271,9 +325,11 @@ export class SimulationEngine {
         time: end - i * this.interval,
         open: prior,
         close,
+
         high: round(
           Math.max(prior, close) + 5 + (i % 5)
         ),
+
         low: round(
           Math.min(prior, close) - 5 - (i % 4)
         ),
@@ -302,6 +358,7 @@ export class SimulationEngine {
       source: "SIMULATION" as const,
       asset: "DEMO-XAU-USD",
       currency: "USD",
+
       price: this.price,
       interval: this.interval,
       timestamp: this.lastTime,
@@ -309,6 +366,7 @@ export class SimulationEngine {
       transition: t
         ? {
             ...t,
+
             progress: Math.min(
               1,
               Math.max(
@@ -316,12 +374,21 @@ export class SimulationEngine {
                 (now - t.start) / (t.end - t.start)
               )
             ),
-            remainingMs: Math.max(0, t.end - now),
+
+            remainingMs: Math.max(
+              0,
+              t.end - now
+            ),
           }
         : null,
 
-      candles: this.candles.map((c) => ({ ...c })),
-      audit: this.audit.map((a) => ({ ...a })),
+      candles: this.candles.map((c) => ({
+        ...c,
+      })),
+
+      audit: this.audit.map((a) => ({
+        ...a,
+      })),
     };
   }
 }

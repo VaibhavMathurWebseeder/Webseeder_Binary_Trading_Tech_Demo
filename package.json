@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+   
     "dev": "next dev",
+"dev:market": "tsx src/websocket/marketDataServer.ts",
+"dev:simulation": "tsx src/websocket/simulationServer.ts",
+"dev:all": "concurrently -k -n NEXT,MARKET,SIMULATION -c cyan,green,yellow \"npm run dev\" \"npm run dev:market\" \"npm run dev:simulation\"",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -31,6 +35,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/ws": "^8.18.2",
+    "concurrently": "^10.1.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "prisma": "^7.10.1",

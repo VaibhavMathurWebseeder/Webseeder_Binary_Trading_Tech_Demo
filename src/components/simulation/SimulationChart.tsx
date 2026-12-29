@@ -60,6 +60,12 @@ export default function SimulationChart({
         timeVisible: true,
         secondsVisible: true,
         borderColor: "#334155",
+      
+        barSpacing: 12,
+        minBarSpacing: 7,
+        maxBarSpacing: 20,
+      
+        rightOffset: 3,
       },
       rightPriceScale: {
         borderColor: "#334155",
