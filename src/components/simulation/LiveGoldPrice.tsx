@@ -16,7 +16,10 @@ export default function LiveGoldPrice() {
     function connect() {
       if (stopped) return;
 
-      socket = new WebSocket("ws://127.0.0.1:8080");
+      socket = new WebSocket(
+        process.env.NEXT_PUBLIC_MARKET_WS_URL ??
+          "ws://127.0.0.1:8080"
+      );
 
       socket.onopen = () => {
         if (!stopped) setOnline(true);

@@ -1,16 +1,23 @@
 import WebSocket, { WebSocketServer } from "ws";
 import axios from "axios";
 
-const PORT = 8080;
+const PORT = Number(process.env.PORT ?? 8080);
+
+const HOST = process.env.RENDER_EXTERNAL_HOSTNAME
+  ? "0.0.0.0"
+  : "127.0.0.1";
+
 const POLLING_INTERVAL = 5000;
 
 const MARKET_DATA_URL =
+  process.env.MARKET_DATA_URL ??
   "http://localhost:3000/api/marketData";
 
 const wss = new WebSocketServer({
   port: PORT,
-  host: "127.0.0.1",
+  host: HOST,
 });
+
 
 wss.on("connection", (ws) => {
   console.log("Client connected");

@@ -11,7 +11,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "start:simulation": "tsx src/websocket/simulationServer.ts"
+    "start:simulation": "tsx src/websocket/simulationServer.ts",
+    "start:market": "tsx src/websocket/marketDataServer.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
